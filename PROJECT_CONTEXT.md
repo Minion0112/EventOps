@@ -122,6 +122,7 @@ event-operations/
 ## 8. Important Technical Decisions
 - **npm Workspaces Over pnpm:** Avoided Windows permission/symlink resolution issues with Metro Bundler; zero external CLI dependencies required.
 - **Unified React Version:** Both mobile and web workspaces use React `18.2.0` for 100% interoperability with React Native 0.74 and Next.js 14 App Router.
+- **Expo SDK 51 Strict Dependency Alignment:** Resolved runtime error `_ExpoFontLoader.default.getLoadedFonts is not a function` by explicitly locking `expo-font: ~12.0.10` and `@expo/vector-icons: ~14.0.2` in `apps/mobile/package.json` and root `package.json` `overrides`, preventing npm from pulling unbundled `expo-font@58.x` from upstream peer dependencies.
 - **Strict Separation of Functional Stages:** Zero mock APIs or fake backend calls authored in Stage 0. All 8 module views explicitly indicate their Stage 0 placeholder status.
 
 ## 9. Known Limitations
