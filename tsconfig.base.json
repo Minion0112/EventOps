@@ -9,6 +9,7 @@
     "strict": true,
     "noEmit": true,
     "esModuleInterop": true,
+    "jsx": "preserve",
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "declaration": true,

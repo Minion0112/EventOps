@@ -1,10 +1,16 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, typography, radius } from '@event-ops/config';
-import { ScreenHeader } from '../../components/ScreenHeader';
-
+import React from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { colors, spacing, typography, radius } from "@event-ops/config";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import { supabase } from "../../lib/supabase";
 interface ModuleLink {
   title: string;
   route: string;
@@ -16,68 +22,92 @@ interface ModuleLink {
 
 const MODULES: ModuleLink[] = [
   {
-    title: 'Digital Walkie-Talkie',
-    route: '/(tabs)/walkie-talkie',
-    stage: 'Stage 2',
-    icon: 'radio-outline',
-    desc: 'Push-to-talk voice channels & private links.',
+    title: "Digital Walkie-Talkie",
+    route: "/(tabs)/walkie-talkie",
+    stage: "Stage 2",
+    icon: "radio-outline",
+    desc: "Push-to-talk voice channels & private links.",
   },
   {
-    title: 'Live Event Updates',
-    route: '/(tabs)/updates',
-    stage: 'Stage 5',
-    icon: 'megaphone-outline',
-    desc: 'Central broadcast feed & department updates.',
+    title: "Live Event Updates",
+    route: "/(tabs)/updates",
+    stage: "Stage 5",
+    icon: "megaphone-outline",
+    desc: "Central broadcast feed & department updates.",
   },
   {
-    title: 'Task Management',
-    route: '/(tabs)/tasks',
-    stage: 'Stage 4',
-    icon: 'checkbox-outline',
-    desc: 'Active task dispatches & blocker tracking.',
+    title: "Task Management",
+    route: "/(tabs)/tasks",
+    stage: "Stage 4",
+    icon: "checkbox-outline",
+    desc: "Active task dispatches & blocker tracking.",
   },
   {
-    title: 'Event Schedule',
-    route: '/(tabs)/schedule',
-    stage: 'Stage 6',
-    icon: 'calendar-outline',
-    desc: 'Multi-stage timetable & session tracking.',
+    title: "Event Schedule",
+    route: "/(tabs)/schedule",
+    stage: "Stage 6",
+    icon: "calendar-outline",
+    desc: "Multi-stage timetable & session tracking.",
   },
   {
-    title: 'Teams & Hierarchy',
-    route: '/(tabs)/teams',
-    stage: 'Stage 3',
-    icon: 'people-outline',
-    desc: 'Department leads & volunteer rosters.',
+    title: "Teams & Hierarchy",
+    route: "/(tabs)/teams",
+    stage: "Stage 3",
+    icon: "people-outline",
+    desc: "Department leads & volunteer rosters.",
   },
   {
-    title: 'Inventory & Resources',
-    route: '/(tabs)/inventory',
-    stage: 'Stage 7',
-    icon: 'cube-outline',
-    desc: 'Hardware checkout & resource requests.',
+    title: "Inventory & Resources",
+    route: "/(tabs)/inventory",
+    stage: "Stage 7",
+    icon: "cube-outline",
+    desc: "Hardware checkout & resource requests.",
   },
   {
-    title: 'Emergency Help',
-    route: '/(tabs)/help',
-    stage: 'Stage 8',
-    icon: 'alert-circle-outline',
+    title: "Emergency Help",
+    route: "/(tabs)/help",
+    stage: "Stage 8",
+    icon: "alert-circle-outline",
     isEmergency: true,
-    desc: 'One-tap critical assistance & lead escalation.',
+    desc: "One-tap critical assistance & lead escalation.",
   },
 ];
 
 export default function HomeScreen() {
   const router = useRouter();
+  async function handleSignOut() {
+    const { error } = await supabase.auth.signOut();
 
+    if (error) {
+      console.error("SIGN OUT ERROR:", error.message);
+    }
+  }
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <ScreenHeader
         title="Field Operations"
         subtitle="Live Event Command Center"
         badge="Stage 0"
+        onProfilePress={() => router.push("/profile")}
       />
-
+      <TouchableOpacity
+        style={{
+          marginHorizontal: spacing[4],
+          marginTop: spacing[3],
+          alignSelf: "flex-end",
+          padding: 10,
+          backgroundColor: colors.surface.card,
+          borderRadius: radius.md,
+          borderWidth: 1,
+          borderColor: colors.border.subtle,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+        }}
+        onPress={() => router.push("/profile")}>
+        <Ionicons name="person-outline" size={18} color={colors.accent.cyan} />
+        <Text style={{ color: colors.text.primary }}>My Profile</Text>
+      </TouchableOpacity>
       {/* Operational State Banner */}
       <View style={styles.stateBanner}>
         <View style={styles.stateRow}>
@@ -103,33 +133,37 @@ export default function HomeScreen() {
               key={mod.route}
               style={[styles.card, mod.isEmergency && styles.emergencyCard]}
               onPress={() => router.push(mod.route as any)}
-              activeOpacity={0.7}
-            >
+              activeOpacity={0.7}>
               <View style={styles.cardTop}>
                 <View
                   style={[
                     styles.iconBox,
-                    mod.isEmergency ? styles.emergencyIconBox : styles.defaultIconBox,
-                  ]}
-                >
+                    mod.isEmergency
+                      ? styles.emergencyIconBox
+                      : styles.defaultIconBox,
+                  ]}>
                   <Ionicons
                     name={mod.icon}
                     size={20}
-                    color={mod.isEmergency ? colors.accent.rose : colors.accent.cyan}
+                    color={
+                      mod.isEmergency ? colors.accent.rose : colors.accent.cyan
+                    }
                   />
                 </View>
                 <View
                   style={[
                     styles.stageBadge,
-                    mod.isEmergency ? styles.emergencyBadge : styles.defaultBadge,
-                  ]}
-                >
+                    mod.isEmergency
+                      ? styles.emergencyBadge
+                      : styles.defaultBadge,
+                  ]}>
                   <Text
                     style={[
                       styles.stageText,
-                      mod.isEmergency ? styles.emergencyText : styles.defaultText,
-                    ]}
-                  >
+                      mod.isEmergency
+                        ? styles.emergencyText
+                        : styles.defaultText,
+                    ]}>
                     {mod.stage}
                   </Text>
                 </View>
@@ -141,6 +175,9 @@ export default function HomeScreen() {
           ))}
         </View>
       </View>
+      <TouchableOpacity onPress={handleSignOut}>
+        <Text style={{ color: "#ff6b6b", padding: 12 }}>Sign Out</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }
@@ -160,9 +197,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border.subtle,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   stateRow: {
     flex: 1,
@@ -181,13 +218,13 @@ const styles = StyleSheet.create({
   },
   stateValue: {
     fontSize: typography.fontSize.xs,
-    fontWeight: '700',
+    fontWeight: "700",
     color: colors.text.primary,
     marginTop: 2,
   },
   statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     marginTop: 2,
   },
@@ -200,7 +237,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: typography.fontSize.xs,
     fontFamily: typography.fontFamily.mono,
-    fontWeight: '700',
+    fontWeight: "700",
     color: colors.accent.cyan,
   },
   section: {
@@ -209,7 +246,7 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: "700",
     fontFamily: typography.fontFamily.mono,
     color: colors.text.dim,
     letterSpacing: 0.8,
@@ -226,27 +263,27 @@ const styles = StyleSheet.create({
     padding: spacing[4],
   },
   emergencyCard: {
-    borderColor: 'rgba(244, 63, 94, 0.4)',
-    backgroundColor: 'rgba(244, 63, 94, 0.06)',
+    borderColor: "rgba(244, 63, 94, 0.4)",
+    backgroundColor: "rgba(244, 63, 94, 0.06)",
   },
   cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: spacing[2],
   },
   iconBox: {
     width: 36,
     height: 36,
     borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   defaultIconBox: {
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: "rgba(0, 229, 255, 0.1)",
   },
   emergencyIconBox: {
-    backgroundColor: 'rgba(244, 63, 94, 0.15)',
+    backgroundColor: "rgba(244, 63, 94, 0.15)",
   },
   stageBadge: {
     paddingHorizontal: 8,
@@ -255,17 +292,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   defaultBadge: {
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    backgroundColor: "rgba(0, 229, 255, 0.08)",
+    borderColor: "rgba(0, 229, 255, 0.25)",
   },
   emergencyBadge: {
-    backgroundColor: 'rgba(244, 63, 94, 0.12)',
-    borderColor: 'rgba(244, 63, 94, 0.35)',
+    backgroundColor: "rgba(244, 63, 94, 0.12)",
+    borderColor: "rgba(244, 63, 94, 0.35)",
   },
   stageText: {
     fontSize: 10,
     fontFamily: typography.fontFamily.mono,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   defaultText: {
     color: colors.accent.cyan,
@@ -275,7 +312,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: typography.fontSize.md,
-    fontWeight: '700',
+    fontWeight: "700",
     color: colors.text.primary,
     marginBottom: 4,
   },

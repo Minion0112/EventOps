@@ -1,15 +1,8 @@
-export type UserRole =
-  | 'ORGANIZER'
-  | 'DEPT_HEAD'
-  | 'TEAM_LEAD'
-  | 'VOLUNTEER';
-
 export interface UserProfile {
   id: string;
-  fullName: string;
+  fullName: string | null;
   email: string;
-  phoneNumber?: string;
-  role: UserRole;
-  departmentId?: string;
-  avatarUrl?: string;
+  avatarUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
