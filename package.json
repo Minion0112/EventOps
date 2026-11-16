@@ -1,0 +1,28 @@
+{
+  "name": "event-operations",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Centralized Mobile-First Event Operations Management Platform",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:mobile": "npm run start --workspace=@event-ops/mobile",
+    "dev:web": "npm run dev --workspace=@event-ops/web",
+    "build:web": "npm run build --workspace=@event-ops/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "react": "18.2.0",
+    "react-dom": "18.2.0"
+  },
+  "optionalDependencies": {
+    "@next/swc-win32-x64-msvc": "14.2.15"
+  },
+  "optionalDependencies": {
+    "@next/swc-win32-x64-msvc": "npm:null@*"
+  }
+}
