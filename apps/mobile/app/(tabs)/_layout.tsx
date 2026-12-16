@@ -94,6 +94,34 @@ export default function TabsLayout() {
           title: 'Inventory',
         }}
       />
+      <Tabs.Screen
+        name="voice-session"
+        options={{
+          href: null,
+          title: 'Voice Session',
+        }}
+      />
+      <Tabs.Screen
+        name="create-event"
+        options={{
+          href: null,
+          title: 'Create Event',
+        }}
+      />
+      <Tabs.Screen
+        name="edit-event"
+        options={{
+          href: null,
+          title: 'Edit Event',
+        }}
+      />
+      <Tabs.Screen
+        name="event-details"
+        options={{
+          href: null,
+          title: 'Event Details',
+        }}
+      />
     </Tabs>
   );
 }

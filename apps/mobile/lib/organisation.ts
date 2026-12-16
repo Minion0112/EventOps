@@ -84,44 +84,30 @@ export async function createOrganisation(
     throw new Error("Organisation name is required.");
   }
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { data, error } = await supabase.rpc("create_organisation", {
+    p_name: trimmedName,
+    p_description: description?.trim() || null,
+  });
 
-  if (authError) throw authError;
-  if (!user) throw new Error("You must be signed in.");
+  if (error) throw error;
 
-  const { data: organisation, error: organisationError } = await supabase
-    .from("organisations")
-    .insert({
-      name: trimmedName,
-      description: description?.trim() || null,
-      created_by: user.id,
-    })
-    .select("*")
-    .single();
-
-  if (organisationError) throw organisationError;
-
-  const { error: membershipError } = await supabase
-    .from("organisation_members")
-    .insert({
-      organisation_id: organisation.id,
-      user_id: user.id,
-      role: "owner",
-    });
-
-  if (membershipError) {
-    console.error(
-      "ORGANISATION OWNER ASSIGNMENT FAILED:",
-      membershipError.message,
-    );
-
-    throw new Error(
-      "Organisation was created, but owner membership could not be assigned. Please contact support.",
-    );
+  if (!data) {
+    throw new Error("Organisation creation returned no data.");
   }
 
-  return mapOrganisation(organisation as DatabaseOrganisation, "owner");
+  return mapOrganisation(data as DatabaseOrganisation, "owner");
+}
+
+export async function deleteOrganisation(
+  organisationId: string,
+): Promise<void> {
+  if (!organisationId) {
+    throw new Error("Organisation ID is required.");
+  }
+
+  const { error } = await supabase.rpc("delete_organisation", {
+    p_organisation_id: organisationId,
+  });
+
+  if (error) throw error;
 }

@@ -1,4 +1,5 @@
 import React from "react";
+import { useOrganisation } from "../../context/OrganisationContext";
 import {
   View,
   Text,
@@ -11,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, radius } from "@event-ops/config";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { supabase } from "../../lib/supabase";
+
 interface ModuleLink {
   title: string;
   route: string;
@@ -44,7 +46,7 @@ const MODULES: ModuleLink[] = [
   },
   {
     title: "Event Schedule",
-    route: "/(tabs)/schedule",
+    route: "/event",
     stage: "Stage 6",
     icon: "calendar-outline",
     desc: "Multi-stage timetable & session tracking.",
@@ -75,6 +77,7 @@ const MODULES: ModuleLink[] = [
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { activeOrganisation } = useOrganisation();
   async function handleSignOut() {
     const { error } = await supabase.auth.signOut();
 
@@ -90,6 +93,34 @@ export default function HomeScreen() {
         badge="Stage 0"
         onProfilePress={() => router.push("/profile")}
       />
+      <TouchableOpacity
+        style={styles.organisationSelector}
+        onPress={() => router.push("/organisations")}
+        activeOpacity={0.75}>
+        <View style={styles.organisationIcon}>
+          <Ionicons
+            name="business-outline"
+            size={19}
+            color={colors.accent.cyan}
+          />
+        </View>
+
+        <View style={styles.organisationInfo}>
+          <Text style={styles.organisationLabel}>ACTIVE ORGANISATION</Text>
+          <Text style={styles.organisationName} numberOfLines={1}>
+            {activeOrganisation?.name || "Select Organisation"}
+          </Text>
+        </View>
+
+        <View style={styles.switchOrganisation}>
+          <Text style={styles.switchText}>SWITCH</Text>
+          <Ionicons
+            name="chevron-forward"
+            size={16}
+            color={colors.accent.cyan}
+          />
+        </View>
+      </TouchableOpacity>
       <TouchableOpacity
         style={{
           marginHorizontal: spacing[4],
@@ -175,6 +206,7 @@ export default function HomeScreen() {
           ))}
         </View>
       </View>
+
       <TouchableOpacity onPress={handleSignOut}>
         <Text style={{ color: "#ff6b6b", padding: 12 }}>Sign Out</Text>
       </TouchableOpacity>
@@ -183,6 +215,59 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  organisationSelector: {
+    marginHorizontal: spacing[4],
+    marginTop: spacing[3],
+    marginBottom: spacing[2],
+    padding: spacing[3],
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  organisationIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: "rgba(0, 229, 255, 0.1)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  organisationInfo: {
+    flex: 1,
+    marginLeft: spacing[3],
+  },
+
+  organisationLabel: {
+    fontSize: 9,
+    fontFamily: typography.fontFamily.mono,
+    color: colors.text.muted,
+    letterSpacing: 0.8,
+  },
+
+  organisationName: {
+    fontSize: typography.fontSize.sm,
+    fontWeight: "700",
+    color: colors.text.primary,
+    marginTop: 4,
+  },
+
+  switchOrganisation: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+
+  switchText: {
+    fontSize: 9,
+    fontWeight: "700",
+    color: colors.accent.cyan,
+    letterSpacing: 0.5,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.surface.bg,
