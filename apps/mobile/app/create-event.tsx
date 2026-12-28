@@ -13,8 +13,9 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 
-import { useOrganisation } from "../../context/OrganisationContext";
-import { createEvent, EventStatus } from "../../lib/event";
+import { useOrganisation } from "../context/OrganisationContext";
+import { createEvent, EventStatus } from "../lib/event";
+import { parseLocalInput } from "../lib/eventDate";
 
 export default function CreateEventScreen() {
   const router = useRouter();
@@ -39,24 +40,21 @@ export default function CreateEventScreen() {
       return;
     }
 
-    const parsedStartDate = startDate.trim()
-      ? new Date(startDate.trim())
-      : null;
+    const parsedStartDate = parseLocalInput(startDate);
+    const parsedEndDate = parseLocalInput(endDate);
 
-    const parsedEndDate = endDate.trim() ? new Date(endDate.trim()) : null;
-
-    if (parsedStartDate && Number.isNaN(parsedStartDate.getTime())) {
+    if (startDate.trim() && !parsedStartDate) {
       Alert.alert(
         "Invalid start date",
-        "Enter a valid date and time in YYYY-MM-DDTHH:mm format.",
+        "Enter a valid date and time in YYYY-MM-DD HH:mm format.",
       );
       return;
     }
 
-    if (parsedEndDate && Number.isNaN(parsedEndDate.getTime())) {
+    if (endDate.trim() && !parsedEndDate) {
       Alert.alert(
         "Invalid end date",
-        "Enter a valid date and time in YYYY-MM-DDTHH:mm format.",
+        "Enter a valid date and time in YYYY-MM-DD HH:mm format.",
       );
       return;
     }
@@ -85,7 +83,7 @@ export default function CreateEventScreen() {
       Alert.alert("Success", "Event created successfully.", [
         {
           text: "Continue",
-          onPress: () => router.replace("/event"),
+          onPress: () => router.back(),
         },
       ]);
     } catch (error) {
@@ -171,26 +169,26 @@ export default function CreateEventScreen() {
           <Text style={styles.label}>Start date and time</Text>
           <TextInput
             style={styles.input}
-            placeholder="YYYY-MM-DDTHH:mm"
+            placeholder="YYYY-MM-DD HH:mm"
             placeholderTextColor="#64748B"
             value={startDate}
             onChangeText={setStartDate}
             autoCapitalize="none"
           />
 
-          <Text style={styles.helperText}>Example: 2027-02-15T09:00</Text>
+          <Text style={styles.helperText}>Example: 2027-02-15 09:00</Text>
 
           <Text style={styles.label}>End date and time</Text>
           <TextInput
             style={styles.input}
-            placeholder="YYYY-MM-DDTHH:mm"
+            placeholder="YYYY-MM-DD HH:mm"
             placeholderTextColor="#64748B"
             value={endDate}
             onChangeText={setEndDate}
             autoCapitalize="none"
           />
 
-          <Text style={styles.helperText}>Example: 2027-02-17T18:00</Text>
+          <Text style={styles.helperText}>Example: 2027-02-17 18:00</Text>
 
           <View style={styles.divider} />
 

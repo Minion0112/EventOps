@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { useOrganisation } from "../../context/OrganisationContext";
 import {
   View,
@@ -6,17 +6,20 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Alert,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, radius } from "@event-ops/config";
 import { ScreenHeader } from "../../components/ScreenHeader";
+import { getOrganisationEvents, type Event } from "../../lib/event";
 import { supabase } from "../../lib/supabase";
 
 interface ModuleLink {
   title: string;
   route: string;
-  stage: string;
+  /** Whether the module works yet, or is still a placeholder. */
+  ready?: boolean;
   icon: keyof typeof Ionicons.glyphMap;
   isEmergency?: boolean;
   desc: string;
@@ -26,63 +29,89 @@ const MODULES: ModuleLink[] = [
   {
     title: "Digital Walkie-Talkie",
     route: "/(tabs)/walkie-talkie",
-    stage: "Stage 2",
+    ready: true,
     icon: "radio-outline",
     desc: "Push-to-talk voice channels & private links.",
   },
   {
     title: "Live Event Updates",
     route: "/(tabs)/updates",
-    stage: "Stage 5",
     icon: "megaphone-outline",
     desc: "Central broadcast feed & department updates.",
   },
   {
     title: "Task Management",
     route: "/(tabs)/tasks",
-    stage: "Stage 4",
     icon: "checkbox-outline",
     desc: "Active task dispatches & blocker tracking.",
   },
   {
-    title: "Event Schedule",
+    title: "Events",
     route: "/event",
-    stage: "Stage 6",
+    ready: true,
     icon: "calendar-outline",
-    desc: "Multi-stage timetable & session tracking.",
+    desc: "Create events and manage their details & status.",
   },
   {
     title: "Teams & Hierarchy",
     route: "/(tabs)/teams",
-    stage: "Stage 3",
     icon: "people-outline",
     desc: "Department leads & volunteer rosters.",
   },
   {
     title: "Inventory & Resources",
     route: "/(tabs)/inventory",
-    stage: "Stage 7",
     icon: "cube-outline",
     desc: "Hardware checkout & resource requests.",
   },
   {
     title: "Emergency Help",
     route: "/(tabs)/help",
-    stage: "Stage 8",
     icon: "alert-circle-outline",
     isEmergency: true,
     desc: "One-tap critical assistance & lead escalation.",
   },
 ];
 
+/** The live event, or else the next upcoming one. Events arrive by start date. */
+function pickCurrentEvent(events: Event[]): Event | null {
+  return (
+    events.find((event) => event.status === "live") ??
+    events.find((event) => event.status === "upcoming") ??
+    null
+  );
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const { activeOrganisation } = useOrganisation();
+  const organisationId = activeOrganisation?.id;
+  // undefined = not loaded (or failed), null = nothing live or upcoming
+  const [currentEvent, setCurrentEvent] = useState<Event | null | undefined>();
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!organisationId) return;
+
+      let cancelled = false;
+
+      getOrganisationEvents(organisationId)
+        .then((events) => {
+          if (!cancelled) setCurrentEvent(pickCurrentEvent(events));
+        })
+        .catch((err) => console.warn("Overview event load failed:", err));
+
+      return () => {
+        cancelled = true;
+      };
+    }, [organisationId]),
+  );
+
   async function handleSignOut() {
     const { error } = await supabase.auth.signOut();
 
     if (error) {
-      console.error("SIGN OUT ERROR:", error.message);
+      Alert.alert("Sign out failed", error.message);
     }
   }
   return (
@@ -90,7 +119,6 @@ export default function HomeScreen() {
       <ScreenHeader
         title="Field Operations"
         subtitle="Live Event Command Center"
-        badge="Stage 0"
         onProfilePress={() => router.push("/profile")}
       />
       <TouchableOpacity
@@ -121,39 +149,85 @@ export default function HomeScreen() {
           />
         </View>
       </TouchableOpacity>
-      <TouchableOpacity
+      <View
         style={{
           marginHorizontal: spacing[4],
           marginTop: spacing[3],
-          alignSelf: "flex-end",
-          padding: 10,
-          backgroundColor: colors.surface.card,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: colors.border.subtle,
           flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-        }}
-        onPress={() => router.push("/profile")}>
-        <Ionicons name="person-outline" size={18} color={colors.accent.cyan} />
-        <Text style={{ color: colors.text.primary }}>My Profile</Text>
-      </TouchableOpacity>
-      {/* Operational State Banner */}
-      <View style={styles.stateBanner}>
+          justifyContent: "flex-end",
+          gap: 10,
+        }}>
+        <TouchableOpacity
+          style={{
+            padding: 10,
+            backgroundColor: colors.surface.card,
+            borderRadius: radius.md,
+            borderWidth: 1,
+            borderColor: colors.border.subtle,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+          }}
+          onPress={() => router.push("/invitations")}>
+          <Ionicons name="mail-outline" size={18} color={colors.accent.cyan} />
+          <Text style={{ color: colors.text.primary }}>Invitations</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={{
+            padding: 10,
+            backgroundColor: colors.surface.card,
+            borderRadius: radius.md,
+            borderWidth: 1,
+            borderColor: colors.border.subtle,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+          }}
+          onPress={() => router.push("/profile")}>
+          <Ionicons
+            name="person-outline"
+            size={18}
+            color={colors.accent.cyan}
+          />
+          <Text style={{ color: colors.text.primary }}>My Profile</Text>
+        </TouchableOpacity>
+      </View>
+      {/* Current event */}
+      <TouchableOpacity
+        style={styles.stateBanner}
+        activeOpacity={0.75}
+        onPress={() =>
+          currentEvent
+            ? router.push({
+                pathname: "/event-details",
+                params: { eventId: currentEvent.id },
+              })
+            : router.push("/event")
+        }>
         <View style={styles.stateRow}>
-          <Text style={styles.stateLabel}>EVENT</Text>
-          <Text style={styles.stateValue}>GLOBAL DEMO EVENT 2026</Text>
+          <Text style={styles.stateLabel}>
+            {currentEvent?.status === "upcoming" ? "NEXT EVENT" : "EVENT"}
+          </Text>
+          <Text style={styles.stateValue} numberOfLines={1}>
+            {currentEvent
+              ? currentEvent.name
+              : currentEvent === null
+                ? "No live or upcoming event"
+                : "—"}
+          </Text>
         </View>
         <View style={styles.divider} />
         <View style={styles.stateRow}>
           <Text style={styles.stateLabel}>STATUS</Text>
           <View style={styles.statusRow}>
-            <View style={styles.statusDot} />
-            <Text style={styles.statusText}>FOUNDATION READY</Text>
+            {currentEvent && <View style={styles.statusDot} />}
+            <Text style={styles.statusText}>
+              {currentEvent ? currentEvent.status.toUpperCase() : "VIEW EVENTS"}
+            </Text>
           </View>
         </View>
-      </View>
+      </TouchableOpacity>
 
       {/* Module Navigation Grid */}
       <View style={styles.section}>
@@ -195,7 +269,7 @@ export default function HomeScreen() {
                         ? styles.emergencyText
                         : styles.defaultText,
                     ]}>
-                    {mod.stage}
+                    {mod.ready ? "READY" : "COMING SOON"}
                   </Text>
                 </View>
               </View>

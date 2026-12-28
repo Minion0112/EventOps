@@ -26,6 +26,9 @@ pnpm-debug.log*
 .env.production.local
 *.env
 
+# Local credentials
+livekit.txt
+
 # Operating System files
 .DS_Store
 Thumbs.db

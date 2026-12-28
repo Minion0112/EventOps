@@ -1,3 +1,4 @@
+import { toError } from "./errors";
 import { supabase } from "./supabase";
 
 export type EventStatus =
@@ -79,7 +80,7 @@ export async function getOrganisationEvents(
     .eq("organisation_id", organisationId)
     .order("start_date", { ascending: true, nullsFirst: false });
 
-  if (error) throw error;
+  if (error) throw toError(error);
 
   return (data ?? []).map((event) => mapEvent(event as DatabaseEvent));
 }
@@ -95,7 +96,7 @@ export async function getEventById(
     .eq("organisation_id", organisationId)
     .single();
 
-  if (error) throw error;
+  if (error) throw toError(error);
 
   return mapEvent(data as DatabaseEvent);
 }
@@ -112,7 +113,7 @@ export async function createEvent(input: CreateEventInput): Promise<Event> {
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError) throw authError;
+  if (authError) throw toError(authError);
 
   if (!user) {
     throw new Error("You must be signed in.");
@@ -133,7 +134,7 @@ export async function createEvent(input: CreateEventInput): Promise<Event> {
     .select("*")
     .single();
 
-  if (error) throw error;
+  if (error) throw toError(error);
 
   return mapEvent(data as DatabaseEvent);
 }
@@ -187,7 +188,7 @@ export async function updateEvent(
     .select("*")
     .single();
 
-  if (error) throw error;
+  if (error) throw toError(error);
 
   return mapEvent(data as DatabaseEvent);
 }
@@ -196,11 +197,17 @@ export async function deleteEvent(
   eventId: string,
   organisationId: string,
 ): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("events")
     .delete()
     .eq("id", eventId)
-    .eq("organisation_id", organisationId);
+    .eq("organisation_id", organisationId)
+    .select("id");
 
-  if (error) throw error;
+  if (error) throw toError(error);
+
+  // A delete blocked by access rules succeeds without removing anything.
+  if (!data?.length) {
+    throw new Error("This event was not deleted. You may not have permission.");
+  }
 }

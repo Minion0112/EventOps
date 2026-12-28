@@ -15,6 +15,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { colors } from "@event-ops/config";
+import { resetTo } from "../lib/navigation";
 import { createOrganisation } from "../lib/organisation";
 import { useOrganisation } from "../context/OrganisationContext";
 
@@ -41,7 +42,7 @@ export default function CreateOrganisationScreen() {
       await refreshOrganisations();
       await selectOrganisation(organisation.id);
 
-      router.replace("/(tabs)");
+      resetTo("/(tabs)");
     } catch (error) {
       Alert.alert(
         "Creation failed",

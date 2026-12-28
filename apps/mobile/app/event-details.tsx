@@ -10,8 +10,8 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 
-import { useOrganisation } from "../../context/OrganisationContext";
-import { Event, EventStatus, getEventById, deleteEvent } from "../../lib/event";
+import { useOrganisation } from "../context/OrganisationContext";
+import { Event, EventStatus, getEventById, deleteEvent } from "../lib/event";
 
 const STATUS_COLORS: Record<EventStatus, string> = {
   draft: "#94A3B8",
@@ -102,7 +102,7 @@ export default function EventDetailsScreen() {
               Alert.alert("Success", "Event deleted successfully.", [
                 {
                   text: "Continue",
-                  onPress: () => router.replace("/event"),
+                  onPress: () => router.back(),
                 },
               ]);
             } catch (err) {
@@ -133,8 +133,8 @@ export default function EventDetailsScreen() {
     return (
       <View style={styles.centerContainer}>
         <Text style={styles.errorText}>{error || "Event not found."}</Text>
-        <Pressable onPress={() => router.replace("/event")}>
-          <Text style={styles.backLink}>Back to Events</Text>
+        <Pressable onPress={() => router.back()}>
+          <Text style={styles.backLink}>Go Back</Text>
         </Pressable>
       </View>
     );
@@ -143,7 +143,7 @@ export default function EventDetailsScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Pressable onPress={() => router.back()}>
-        <Text style={styles.backText}>← Back to Events</Text>
+        <Text style={styles.backText}>← Back</Text>
       </Pressable>
 
       <Text style={styles.eyebrow}>EVENT DETAILS</Text>
@@ -171,7 +171,7 @@ export default function EventDetailsScreen() {
           style={styles.editButton}
           onPress={() =>
             router.push({
-              pathname: "/(tabs)/edit-event",
+              pathname: "/edit-event",
               params: { eventId: event.id },
             })
           }>

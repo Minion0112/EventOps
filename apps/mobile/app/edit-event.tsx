@@ -13,8 +13,9 @@ import {
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
-import { useOrganisation } from "../../context/OrganisationContext";
-import { Event, EventStatus, getEventById, updateEvent } from "../../lib/event";
+import { useOrganisation } from "../context/OrganisationContext";
+import { Event, EventStatus, getEventById, updateEvent } from "../lib/event";
+import { parseLocalInput, toLocalInput } from "../lib/eventDate";
 
 const STATUSES: EventStatus[] = [
   "draft",
@@ -78,54 +79,6 @@ export default function EditEventScreen() {
     }, [loadEvent]),
   );
 
-  function toLocalInput(value: string | null): string {
-    if (!value) return "";
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) return "";
-
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-
-    return `${year}-${month}-${day}T${hours}:${minutes}`;
-  }
-
-  function parseDate(value: string): Date | null {
-    if (!value.trim()) return null;
-
-    const match = value
-      .trim()
-      .match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
-
-    if (!match) return null;
-
-    const [, year, month, day, hours, minutes] = match;
-
-    const date = new Date(
-      Number(year),
-      Number(month) - 1,
-      Number(day),
-      Number(hours),
-      Number(minutes),
-    );
-
-    if (
-      date.getFullYear() !== Number(year) ||
-      date.getMonth() !== Number(month) - 1 ||
-      date.getDate() !== Number(day) ||
-      date.getHours() !== Number(hours) ||
-      date.getMinutes() !== Number(minutes)
-    ) {
-      return null;
-    }
-
-    return date;
-  }
-
   const handleSave = async () => {
     if (!event || !activeOrganisation) return;
 
@@ -142,16 +95,16 @@ export default function EditEventScreen() {
       return;
     }
 
-    const parsedStart = parseDate(startDate);
-    const parsedEnd = parseDate(endDate);
+    const parsedStart = parseLocalInput(startDate);
+    const parsedEnd = parseLocalInput(endDate);
 
     if (startDate.trim() && !parsedStart) {
-      Alert.alert("Invalid start date", "Use the format YYYY-MM-DDTHH:mm.");
+      Alert.alert("Invalid start date", "Use the format YYYY-MM-DD HH:mm.");
       return;
     }
 
     if (endDate.trim() && !parsedEnd) {
-      Alert.alert("Invalid end date", "Use the format YYYY-MM-DDTHH:mm.");
+      Alert.alert("Invalid end date", "Use the format YYYY-MM-DD HH:mm.");
       return;
     }
 
@@ -283,24 +236,24 @@ export default function EditEventScreen() {
           style={styles.input}
           value={startDate}
           onChangeText={setStartDate}
-          placeholder="YYYY-MM-DDTHH:mm"
+          placeholder="YYYY-MM-DD HH:mm"
           placeholderTextColor="#64748B"
           autoCapitalize="none"
         />
 
-        <Text style={styles.helper}>Example: 2027-02-15T09:00</Text>
+        <Text style={styles.helper}>Example: 2027-02-15 09:00</Text>
 
         <Text style={styles.label}>End date and time</Text>
         <TextInput
           style={styles.input}
           value={endDate}
           onChangeText={setEndDate}
-          placeholder="YYYY-MM-DDTHH:mm"
+          placeholder="YYYY-MM-DD HH:mm"
           placeholderTextColor="#64748B"
           autoCapitalize="none"
         />
 
-        <Text style={styles.helper}>Example: 2027-02-17T18:00</Text>
+        <Text style={styles.helper}>Example: 2027-02-17 18:00</Text>
 
         <View style={styles.divider} />
 

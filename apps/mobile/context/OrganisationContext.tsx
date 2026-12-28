@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -36,16 +37,33 @@ export function OrganisationProvider({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the latest refresh may update state; sign-out also invalidates it.
+  const latestRefresh = useRef(0);
+  const hasLoaded = useRef(false);
+
   const refreshOrganisations = useCallback(async () => {
+    const refresh = ++latestRefresh.current;
+    const isStale = () => refresh !== latestRefresh.current;
+
     setLoading(true);
     setError(null);
 
     try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      // Signed out: stay in the loading state until SIGNED_IN refreshes this.
+      if (!session || isStale()) return;
+      hasLoaded.current = true;
+
       const fetchedOrganisations = await getMyOrganisations();
+      if (isStale()) return;
 
       setOrganisations(fetchedOrganisations);
 
       const savedId = await AsyncStorage.getItem(STORAGE_KEY);
+      if (isStale()) return;
 
       const savedOrganisation = fetchedOrganisations.find(
         (organisation) => organisation.id === savedId,
@@ -57,14 +75,17 @@ export function OrganisationProvider({
         setActiveOrganisation(null);
         await AsyncStorage.removeItem(STORAGE_KEY);
       }
+
+      if (!isStale()) setLoading(false);
     } catch (err) {
+      if (isStale()) return;
+
       const message =
         err instanceof Error ? err.message : "Unable to load organisations.";
 
+      // Keep what is already loaded, so a dropped connection does not throw
+      // the user out of their workspace.
       setError(message);
-      setOrganisations([]);
-      setActiveOrganisation(null);
-    } finally {
       setLoading(false);
     }
   }, []);
@@ -104,15 +125,22 @@ export function OrganisationProvider({
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
+        latestRefresh.current += 1;
+        hasLoaded.current = false;
         setOrganisations([]);
         setActiveOrganisation(null);
         setError(null);
-        setLoading(false);
+        setLoading(true);
 
         AsyncStorage.removeItem(STORAGE_KEY);
       }
 
-      if (event === "SIGNED_IN") {
+      // An expired session opened offline only becomes usable on a later
+      // token refresh, with no SIGNED_IN event.
+      if (
+        event === "SIGNED_IN" ||
+        (event === "TOKEN_REFRESHED" && !hasLoaded.current)
+      ) {
         refreshOrganisations();
       }
     });

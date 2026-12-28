@@ -1,3 +1,4 @@
+import { toError } from "./errors";
 import { supabase } from "./supabase";
 
 export type OrganisationRole = "owner" | "admin" | "member";
@@ -42,7 +43,7 @@ export async function getMyOrganisations(): Promise<Organisation[]> {
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError) throw authError;
+  if (authError) throw toError(authError);
   if (!user) throw new Error("You must be signed in.");
 
   const { data, error } = await supabase
@@ -62,7 +63,7 @@ export async function getMyOrganisations(): Promise<Organisation[]> {
     )
     .eq("user_id", user.id);
 
-  if (error) throw error;
+  if (error) throw toError(error);
 
   return (data ?? [])
     .filter((membership) => membership.organisations !== null)
@@ -89,7 +90,7 @@ export async function createOrganisation(
     p_description: description?.trim() || null,
   });
 
-  if (error) throw error;
+  if (error) throw toError(error);
 
   if (!data) {
     throw new Error("Organisation creation returned no data.");
@@ -109,5 +110,5 @@ export async function deleteOrganisation(
     p_organisation_id: organisationId,
   });
 
-  if (error) throw error;
+  if (error) throw toError(error);
 }

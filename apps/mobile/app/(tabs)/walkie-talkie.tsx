@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import {
   ActivityIndicator,
   Alert,
@@ -13,6 +13,8 @@ import {
   View,
 } from "react-native";
 import { useOrganisation } from "../../context/OrganisationContext";
+import { getErrorMessage } from "../../lib/errors";
+import { leaveChannel, useVoiceSession } from "../../lib/livekit";
 import { supabase } from "../../lib/supabase";
 
 type VoiceChannel = {
@@ -27,6 +29,8 @@ type VoiceChannel = {
 export default function WalkieTalkieScreen() {
   const { activeOrganisation, loading: organisationLoading } =
     useOrganisation();
+  const organisationId = activeOrganisation?.id;
+  const voice = useVoiceSession();
 
   const [channels, setChannels] = useState<VoiceChannel[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,9 +44,8 @@ export default function WalkieTalkieScreen() {
   const [creating, setCreating] = useState(false);
 
   const loadChannels = useCallback(async () => {
-    if (!activeOrganisation) {
+    if (!organisationId) {
       setChannels([]);
-      setLoading(false);
       return;
     }
 
@@ -64,7 +67,7 @@ export default function WalkieTalkieScreen() {
           .select(
             "id, organisation_id, name, channel_type, description, is_active",
           )
-          .eq("organisation_id", activeOrganisation.id)
+          .eq("organisation_id", organisationId)
           .eq("is_active", true)
           .order("channel_type")
           .order("name"),
@@ -72,7 +75,7 @@ export default function WalkieTalkieScreen() {
         supabase
           .from("organisation_members")
           .select("role")
-          .eq("organisation_id", activeOrganisation.id)
+          .eq("organisation_id", organisationId)
           .eq("user_id", user.id)
           .maybeSingle(),
       ]);
@@ -90,22 +93,24 @@ export default function WalkieTalkieScreen() {
       const role = membershipResult.data?.role;
       setCanManageChannels(role === "owner" || role === "admin");
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Unable to load voice channels.";
-
-      setError(message);
+      setError(await getErrorMessage(err, "Unable to load voice channels."));
     }
-  }, [activeOrganisation]);
+  }, [organisationId]);
 
+  // Show the full-screen loader only for a new organisation...
   useEffect(() => {
-    if (organisationLoading) return;
-
+    setChannels([]);
     setLoading(true);
+  }, [organisationId]);
 
-    loadChannels().finally(() => {
-      setLoading(false);
-    });
-  }, [organisationLoading, loadChannels]);
+  // ...and quietly pick up channels created elsewhere on every visit.
+  useFocusEffect(
+    useCallback(() => {
+      if (organisationLoading) return;
+
+      loadChannels().finally(() => setLoading(false));
+    }, [organisationLoading, loadChannels]),
+  );
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -176,14 +181,27 @@ export default function WalkieTalkieScreen() {
 
       Alert.alert("Channel created", `${name} is ready.`);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Unable to create channel.";
-
-      Alert.alert("Creation failed", message);
+      Alert.alert(
+        "Creation failed",
+        await getErrorMessage(err, "Unable to create channel."),
+      );
     } finally {
       setCreating(false);
     }
   };
+
+  const openChannel = (channel: { id: string; name: string; type: string }) =>
+    router.push({
+      pathname: "/voice-session",
+      params: {
+        channelId: channel.id,
+        channelName: channel.name,
+        channelType: channel.type,
+      },
+    });
+
+  const activeChannel =
+    voice.connectionState === "failed" ? null : voice.channel;
 
   const departmentChannels = channels.filter(
     (channel) => channel.channel_type === "department",
@@ -237,6 +255,26 @@ export default function WalkieTalkieScreen() {
           </View>
         </View>
 
+        {activeChannel && (
+          <View style={styles.activeCard}>
+            <Pressable
+              style={styles.channelInfo}
+              onPress={() => openChannel(activeChannel)}>
+              <Text style={styles.connectionText}>
+                {voice.connectionState === "connected"
+                  ? "LISTENING NOW"
+                  : "CONNECTING..."}
+              </Text>
+              <Text style={styles.activeName}>{activeChannel.name}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.leaveButton}
+              onPress={() => void leaveChannel()}>
+              <Text style={styles.leaveText}>LEAVE</Text>
+            </Pressable>
+          </View>
+        )}
+
         <View style={styles.infoCard}>
           <Text style={styles.infoTitle}>Organisation-wide communication</Text>
           <Text style={styles.infoDescription}>
@@ -268,15 +306,9 @@ export default function WalkieTalkieScreen() {
             <ChannelCard
               key={channel.id}
               channel={channel}
+              isActive={activeChannel?.id === channel.id}
               onPress={() =>
-                router.push({
-                  pathname: "/voice-session",
-                  params: {
-                    channelId: channel.id,
-                    channelName: channel.name,
-                    channelType: channel.channel_type,
-                  },
-                })
+                openChannel({ ...channel, type: channel.channel_type })
               }
             />
           ))
@@ -296,15 +328,9 @@ export default function WalkieTalkieScreen() {
             <ChannelCard
               key={channel.id}
               channel={channel}
+              isActive={activeChannel?.id === channel.id}
               onPress={() =>
-                router.push({
-                  pathname: "/voice-session",
-                  params: {
-                    channelId: channel.id,
-                    channelName: channel.name,
-                    channelType: channel.channel_type,
-                  },
-                })
+                openChannel({ ...channel, type: channel.channel_type })
               }
             />
           ))
@@ -317,11 +343,6 @@ export default function WalkieTalkieScreen() {
             <Text style={styles.createButtonText}>+ Create custom channel</Text>
           </Pressable>
         )}
-
-        <Text style={styles.footer}>
-          Voice transmission will be enabled when the LiveKit integration is
-          implemented.
-        </Text>
       </ScrollView>
 
       <Modal
@@ -382,9 +403,11 @@ export default function WalkieTalkieScreen() {
 
 function ChannelCard({
   channel,
+  isActive,
   onPress,
 }: {
   channel: VoiceChannel;
+  isActive: boolean;
   onPress: () => void;
 }) {
   return (
@@ -404,12 +427,36 @@ function ChannelCard({
       </View>
 
       <View style={styles.channelStatus}>
-        <Text style={styles.channelStatusText}>JOIN →</Text>
+        <Text style={styles.channelStatusText}>{isActive ? "OPEN →" : "JOIN →"}</Text>
       </View>
     </Pressable>
   );
 }
 const styles = StyleSheet.create({
+  activeCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#142820",
+    borderWidth: 1,
+    borderColor: "#22C5A5",
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+  },
+  activeName: {
+    color: "#F4F7FA",
+    fontSize: 15,
+    fontWeight: "700",
+    marginTop: 5,
+  },
+  leaveButton: {
+    padding: 10,
+  },
+  leaveText: {
+    color: "#FF9B9B",
+    fontSize: 11,
+    fontWeight: "800",
+  },
   container: {
     flex: 1,
     backgroundColor: "#0B1017",
@@ -568,13 +615,6 @@ const styles = StyleSheet.create({
     color: "#071411",
     fontSize: 13,
     fontWeight: "800",
-  },
-  footer: {
-    color: "#657181",
-    fontSize: 11,
-    textAlign: "center",
-    lineHeight: 18,
-    marginTop: 28,
   },
   errorCard: {
     backgroundColor: "#321C22",

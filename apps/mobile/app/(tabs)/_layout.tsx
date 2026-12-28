@@ -1,11 +1,20 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, typography } from '@event-ops/config';
+import { useVoiceSession } from '../../lib/livekit';
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  const { connectionState } = useVoiceSession();
+  const inVoiceChannel =
+    connectionState === 'connected' || connectionState === 'reconnecting';
+
   return (
     <Tabs
+      // Keep every tab screen clear of the status bar.
+      sceneContainerStyle={{ paddingTop: insets.top, backgroundColor: colors.surface.subtle }}
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
@@ -38,6 +47,9 @@ export default function TabsLayout() {
         name="walkie-talkie"
         options={{
           title: 'Walkie',
+          // Voice keeps running on other tabs, so show that it is live.
+          tabBarBadge: inVoiceChannel ? 'ON' : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.accent.emerald, fontSize: 9 },
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="radio-outline" size={size} color={color} />
           ),
@@ -99,27 +111,6 @@ export default function TabsLayout() {
         options={{
           href: null,
           title: 'Voice Session',
-        }}
-      />
-      <Tabs.Screen
-        name="create-event"
-        options={{
-          href: null,
-          title: 'Create Event',
-        }}
-      />
-      <Tabs.Screen
-        name="edit-event"
-        options={{
-          href: null,
-          title: 'Edit Event',
-        }}
-      />
-      <Tabs.Screen
-        name="event-details"
-        options={{
-          href: null,
-          title: 'Event Details',
         }}
       />
     </Tabs>

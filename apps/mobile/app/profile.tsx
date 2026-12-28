@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, radius } from "@event-ops/config";
 import { getMyProfile, updateMyProfile } from "../lib/profile";
@@ -19,6 +20,7 @@ import { supabase } from "../lib/supabase";
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [fullName, setFullName] = useState("");
@@ -106,11 +108,8 @@ export default function ProfileScreen() {
         onPress: async () => {
           const { error } = await supabase.auth.signOut();
 
-          if (error) {
-            Alert.alert("Sign out failed", error.message);
-          } else {
-            router.replace("/login");
-          }
+          // The root layout returns to login once the session is gone.
+          if (error) Alert.alert("Sign out failed", error.message);
         },
       },
     ]);
@@ -149,7 +148,7 @@ export default function ProfileScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { marginTop: insets.top }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}

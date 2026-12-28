@@ -1,3 +1,4 @@
+import { toError } from "./errors";
 import { supabase } from "./supabase";
 import type { UserProfile } from "@event-ops/shared";
 
@@ -27,7 +28,7 @@ export async function getMyProfile(): Promise<UserProfile> {
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError) throw authError;
+  if (authError) throw toError(authError);
   if (!user) throw new Error("You must be signed in to view your profile.");
 
   const { data, error } = await supabase
@@ -36,7 +37,7 @@ export async function getMyProfile(): Promise<UserProfile> {
     .eq("id", user.id)
     .single();
 
-  if (error) throw error;
+  if (error) throw toError(error);
 
   return mapProfile(data as DatabaseProfile);
 }
@@ -49,7 +50,7 @@ export async function updateMyProfile(
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError) throw authError;
+  if (authError) throw toError(authError);
   if (!user) throw new Error("You must be signed in to update your profile.");
 
   const { data, error } = await supabase
@@ -63,7 +64,7 @@ export async function updateMyProfile(
     .select("*")
     .single();
 
-  if (error) throw error;
+  if (error) throw toError(error);
 
   return mapProfile(data as DatabaseProfile);
 }
