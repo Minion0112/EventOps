@@ -41,3 +41,6 @@ Thumbs.db
 
 # Temporary directories
 .turbo/
+
+# Supabase CLI local state
+supabase/.temp/
