@@ -53,10 +53,11 @@ const MODULES: ModuleLink[] = [
     desc: "Create events and manage their details & status.",
   },
   {
-    title: "Teams & Hierarchy",
+    title: "Team & Roles",
     route: "/(tabs)/teams",
+    ready: true,
     icon: "people-outline",
-    desc: "Department leads & volunteer rosters.",
+    desc: "Members, their roles & who can manage.",
   },
   {
     title: "Inventory & Resources",

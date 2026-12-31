@@ -54,7 +54,8 @@ function RootNavigator() {
     };
   }, []);
 
-  // Never stay in a voice channel after signing out or switching organisation
+  // Never stay in a voice channel after signing out, or after switching, leaving
+  // or being removed from its organisation
   const signedOut = !authLoading && !session;
   const organisationId = activeOrganisation?.id;
 
@@ -64,11 +65,11 @@ function RootNavigator() {
 
     if (
       signedOut ||
-      (organisationId && organisationId !== channel.organisationId)
+      (!organisationLoading && organisationId !== channel.organisationId)
     ) {
       void leaveChannel();
     }
-  }, [signedOut, organisationId]);
+  }, [signedOut, organisationLoading, organisationId]);
 
   // Handle authentication and organisation navigation
   useEffect(() => {
