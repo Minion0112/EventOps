@@ -2,12 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Modal,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -15,8 +14,16 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius, spacing, typography } from "@event-ops/config";
 
+import { PersonRow } from "../../components/PersonRow";
+import { RoleSheet, type RoleOption } from "../../components/RoleSheet";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { useOrganisation } from "../../context/OrganisationContext";
+import {
+  createDepartment,
+  getDepartments,
+  type Department,
+} from "../../lib/department";
+import { showError } from "../../lib/errors";
 import {
   disconnectRemovedMember,
   getMemberName,
@@ -28,13 +35,7 @@ import {
 import type { OrganisationRole } from "../../lib/organisation";
 import { supabase } from "../../lib/supabase";
 
-const ROLES: {
-  role: OrganisationRole;
-  label: string;
-  plural: string;
-  color: string;
-  desc: string;
-}[] = [
+const ROLES: RoleOption<OrganisationRole>[] = [
   {
     role: "owner",
     label: "Owner",
@@ -58,19 +59,15 @@ const ROLES: {
   },
 ];
 
-function showError(title: string, error: unknown) {
-  Alert.alert(
-    title,
-    error instanceof Error ? error.message : "Please try again.",
-  );
-}
-
 export default function TeamsScreen() {
   const router = useRouter();
   const { activeOrganisation, refreshOrganisations } = useOrganisation();
   const organisationId = activeOrganisation?.id;
 
+  const [tab, setTab] = useState<"people" | "departments">("people");
   const [members, setMembers] = useState<Member[] | null>(null);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [newDepartment, setNewDepartment] = useState("");
   const [myId, setMyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -86,8 +83,9 @@ export default function TeamsScreen() {
     const isStale = () => activeRef.current?.id !== organisationId;
 
     try {
-      const [list, { data }] = await Promise.all([
+      const [list, departmentList, { data }] = await Promise.all([
         getMembers(organisationId),
+        getDepartments(organisationId),
         supabase.auth.getSession(),
       ]);
       const userId = data.session?.user.id;
@@ -96,6 +94,7 @@ export default function TeamsScreen() {
       setError(null);
       setMyId(userId);
       setMembers(list);
+      setDepartments(departmentList);
 
       // Someone may have changed our role or removed us. Reloading updates the
       // rest of the app, and leaves the workspace if we are no longer in it.
@@ -109,6 +108,8 @@ export default function TeamsScreen() {
 
   useEffect(() => {
     setMembers(null);
+    setDepartments([]);
+    setNewDepartment("");
     setError(null);
     setSelected(null);
   }, [organisationId]);
@@ -127,10 +128,38 @@ export default function TeamsScreen() {
 
   const me = members?.find((member) => member.userId === myId);
   const isOwner = me?.role === "owner";
+  const canManageDepartments = isOwner || me?.role === "admin";
 
   const canRemove = (member: Member) =>
     member.userId !== myId &&
     (isOwner || (me?.role === "admin" && member.role === "member"));
+
+  const handleCreateDepartment = async () => {
+    if (!organisationId) return;
+
+    try {
+      setSaving(true);
+      await createDepartment(organisationId, newDepartment);
+      setNewDepartment("");
+      await loadMembers();
+    } catch (err) {
+      showError("Department not created", err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const describeDepartment = (department: Department) => {
+    const leads = (members ?? [])
+      .filter((member) => department.leadIds.includes(member.userId))
+      .map(getMemberName);
+    const count =
+      department.memberCount === 1
+        ? "1 person"
+        : `${department.memberCount} people`;
+
+    return leads.length > 0 ? `${count} · Led by ${leads.join(", ")}` : count;
+  };
 
   const saveRole = async (member: Member, role: OrganisationRole) => {
     if (!organisationId) return;
@@ -239,6 +268,7 @@ export default function TeamsScreen() {
     <View style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -247,6 +277,21 @@ export default function TeamsScreen() {
           />
         }>
         <ScreenHeader title="Team" subtitle={activeOrganisation?.name} />
+
+        <View style={styles.tabs}>
+          {(["people", "departments"] as const).map((value) => (
+            <TouchableOpacity
+              key={value}
+              style={[styles.tab, tab === value && styles.tabActive]}
+              onPress={() => setTab(value)}
+              accessibilityState={{ selected: tab === value }}>
+              <Text
+                style={[styles.tabText, tab === value && styles.tabTextActive]}>
+                {value === "people" ? "People" : "Departments"}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
 
         {error && (
           <View style={styles.notice}>
@@ -261,7 +306,7 @@ export default function TeamsScreen() {
           <ActivityIndicator style={styles.loading} color={colors.accent.cyan} />
         )}
 
-        {isOwner && (
+        {tab === "people" && isOwner && (
           <TouchableOpacity
             style={styles.inviteButton}
             onPress={() =>
@@ -276,7 +321,8 @@ export default function TeamsScreen() {
           </TouchableOpacity>
         )}
 
-        {members &&
+        {tab === "people" &&
+          members &&
           ROLES.map(({ role, plural, color }) => {
             const group = members.filter((member) => member.role === role);
             if (group.length === 0) return null;
@@ -287,52 +333,24 @@ export default function TeamsScreen() {
                   {plural} ({group.length})
                 </Text>
 
-                {group.map((member) => {
-                  const name = getMemberName(member);
-                  const canManage = isOwner || canRemove(member);
-
-                  return (
-                    <TouchableOpacity
-                      key={member.userId}
-                      style={styles.row}
-                      disabled={!canManage}
-                      onPress={() => setSelected(member)}
-                      accessibilityLabel={
-                        canManage ? `Manage ${name}` : undefined
-                      }>
-                      <View style={[styles.avatar, { borderColor: color }]}>
-                        <Text style={[styles.avatarText, { color }]}>
-                          {name.charAt(0).toUpperCase()}
-                        </Text>
-                      </View>
-
-                      <View style={styles.rowInfo}>
-                        <Text style={styles.name} numberOfLines={1}>
-                          {name}
-                          {member.userId === myId ? " (you)" : ""}
-                        </Text>
-                        {member.name && member.email && (
-                          <Text style={styles.email} numberOfLines={1}>
-                            {member.email}
-                          </Text>
-                        )}
-                      </View>
-
-                      {canManage && (
-                        <Ionicons
-                          name="ellipsis-vertical"
-                          size={18}
-                          color={colors.text.muted}
-                        />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
+                {group.map((member) => (
+                  <PersonRow
+                    key={member.userId}
+                    member={member}
+                    isMe={member.userId === myId}
+                    color={color}
+                    onPress={
+                      isOwner || canRemove(member)
+                        ? () => setSelected(member)
+                        : undefined
+                    }
+                  />
+                ))}
               </View>
             );
           })}
 
-        {me && (
+        {tab === "people" && me && (
           <TouchableOpacity
             style={styles.leaveButton}
             onPress={handleLeave}
@@ -340,71 +358,81 @@ export default function TeamsScreen() {
             <Text style={styles.dangerText}>Leave organisation</Text>
           </TouchableOpacity>
         )}
+
+        {tab === "departments" && members && (
+          <View style={styles.group}>
+            {canManageDepartments && (
+              <View style={styles.newDepartment}>
+                <TextInput
+                  style={styles.input}
+                  value={newDepartment}
+                  onChangeText={setNewDepartment}
+                  placeholder="New department name"
+                  placeholderTextColor={colors.text.muted}
+                  maxLength={60}
+                  onSubmitEditing={handleCreateDepartment}
+                />
+                <TouchableOpacity
+                  style={styles.addButton}
+                  disabled={saving || !newDepartment.trim()}
+                  onPress={handleCreateDepartment}>
+                  {saving ? (
+                    <ActivityIndicator color={colors.accent.cyan} />
+                  ) : (
+                    <Text style={styles.inviteText}>Add</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {departments.length === 0 && (
+              <Text style={styles.departmentInfo}>No departments yet.</Text>
+            )}
+
+            {departments.map((department) => (
+              <TouchableOpacity
+                key={department.id}
+                style={styles.department}
+                onPress={() =>
+                  router.push({
+                    pathname: "/department",
+                    params: {
+                      departmentId: department.id,
+                      name: department.name,
+                    },
+                  })
+                }>
+                <View style={styles.departmentText}>
+                  <Text style={styles.departmentName}>{department.name}</Text>
+                  <Text style={styles.departmentInfo}>
+                    {describeDepartment(department)}
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={colors.text.muted}
+                />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
       </ScrollView>
 
-      <Modal
-        visible={selected !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => !saving && setSelected(null)}>
-        <Pressable
-          style={styles.backdrop}
-          onPress={() => !saving && setSelected(null)}>
-          {selected && (
-            // Taps inside the sheet must not reach the backdrop and close it.
-            <Pressable style={styles.sheet}>
-              <Text style={styles.sheetTitle} numberOfLines={1}>
-                {getMemberName(selected)}
-              </Text>
-
-              {isOwner &&
-                ROLES.map(({ role, label, color, desc }) => {
-                  const current = selected.role === role;
-
-                  return (
-                    <TouchableOpacity
-                      key={role}
-                      style={[styles.option, current && { borderColor: color }]}
-                      disabled={saving || current}
-                      onPress={() => handleRole(selected, role)}>
-                      <View style={styles.rowInfo}>
-                        <Text style={[styles.name, current && { color }]}>
-                          {label}
-                        </Text>
-                        <Text style={styles.email}>{desc}</Text>
-                      </View>
-                      {current && (
-                        <Ionicons name="checkmark" size={20} color={color} />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-
-              {canRemove(selected) && (
-                <TouchableOpacity
-                  style={styles.sheetButton}
-                  disabled={saving}
-                  onPress={() => handleRemove(selected)}>
-                  <Text style={styles.dangerText}>Remove from organisation</Text>
-                </TouchableOpacity>
-              )}
-
-              {saving ? (
-                <ActivityIndicator
-                  style={styles.sheetButton}
-                  color={colors.accent.cyan}
-                />
-              ) : (
-                <TouchableOpacity
-                  style={styles.sheetButton}
-                  onPress={() => setSelected(null)}>
-                  <Text style={styles.closeText}>Close</Text>
-                </TouchableOpacity>
-              )}
-            </Pressable>
-          )}
-        </Pressable>
-      </Modal>
+      <RoleSheet
+        name={selected && getMemberName(selected)}
+        roles={isOwner ? ROLES : []}
+        currentRole={selected?.role ?? null}
+        saving={saving}
+        onSelect={(role) => selected && handleRole(selected, role)}
+        removeLabel="Remove from organisation"
+        onRemove={
+          selected && canRemove(selected)
+            ? () => handleRemove(selected)
+            : undefined
+        }
+        onClose={() => setSelected(null)}
+      />
     </View>
   );
 }
@@ -445,67 +473,62 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 1,
   },
-  row: {
+  tabs: {
+    flexDirection: "row",
+    gap: spacing[2],
+    marginHorizontal: spacing[4],
+    marginTop: spacing[4],
+  },
+  tab: {
+    flex: 1,
+    padding: spacing[3],
+    alignItems: "center",
+    borderRadius: radius.md,
+    backgroundColor: colors.surface.card,
+  },
+  tabActive: { backgroundColor: "rgba(0, 229, 255, 0.12)" },
+  tabText: { color: colors.text.muted, fontWeight: "700" },
+  tabTextActive: { color: colors.accent.cyan },
+  newDepartment: {
+    flexDirection: "row",
+    gap: spacing[2],
+    marginBottom: spacing[4],
+  },
+  input: {
+    flex: 1,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.surface.card,
+    color: colors.text.primary,
+  },
+  addButton: {
+    minWidth: 64,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.accent.cyan,
+  },
+  department: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing[3],
     marginBottom: spacing[2],
-    padding: spacing[3],
+    padding: spacing[4],
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border.subtle,
     backgroundColor: colors.surface.card,
   },
-  avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { fontWeight: "700" },
-  rowInfo: { flex: 1 },
-  name: {
-    color: colors.text.primary,
-    fontSize: typography.fontSize.sm,
-    fontWeight: "700",
-  },
-  email: {
+  departmentText: { flex: 1 },
+  departmentName: { color: colors.text.primary, fontWeight: "700" },
+  departmentInfo: {
     marginTop: 2,
     color: colors.text.muted,
     fontSize: typography.fontSize.xs,
   },
   leaveButton: { marginTop: spacing[6], padding: spacing[4], alignItems: "center" },
   dangerText: { color: colors.accent.rose, fontWeight: "700" },
-  backdrop: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
-  },
-  sheet: {
-    padding: spacing[4],
-    paddingBottom: spacing[8],
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    backgroundColor: colors.surface.subtle,
-  },
-  sheetTitle: {
-    marginBottom: spacing[3],
-    color: colors.text.primary,
-    fontSize: typography.fontSize.lg,
-    fontWeight: "700",
-  },
-  option: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: spacing[2],
-    padding: spacing[3],
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    backgroundColor: colors.surface.card,
-  },
-  sheetButton: { marginTop: spacing[2], padding: spacing[3], alignItems: "center" },
-  closeText: { color: colors.text.secondary, fontWeight: "700" },
 });

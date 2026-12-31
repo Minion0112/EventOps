@@ -178,6 +178,16 @@ export default function EventDetailsScreen() {
           <Text style={styles.editButtonText}>Edit Event</Text>
         </Pressable>
       )}
+      <Pressable
+        style={styles.editButton}
+        onPress={() =>
+          router.push({
+            pathname: "/event-team",
+            params: { eventId: event.id, name: event.name },
+          })
+        }>
+        <Text style={styles.editButtonText}>Event Team</Text>
+      </Pressable>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>OVERVIEW</Text>
 

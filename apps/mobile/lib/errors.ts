@@ -1,3 +1,13 @@
+import { Alert } from "react-native";
+
+/** Show a failed action to the user. */
+export function showError(title: string, error: unknown): void {
+  Alert.alert(
+    title,
+    error instanceof Error ? error.message : "Please try again.",
+  );
+}
+
 /**
  * Turn a Supabase error into a real `Error` with a message worth showing.
  * PostgREST errors are plain objects, so `instanceof Error` checks miss them.
