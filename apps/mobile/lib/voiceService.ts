@@ -13,8 +13,20 @@ import { Notifications } from "./notifications";
  * while the app is open.
  */
 const native = NativeModules.VoiceService as
-  | { start: (channelName: string) => Promise<void>; stop: () => void }
+  | {
+      start: (channelName: string) => Promise<void>;
+      stop: () => void;
+      // Missing in app builds made before the floating button.
+      setTalkState?: (state: TalkState) => void;
+      canShowTalkButton?: () => Promise<boolean>;
+      openTalkButtonSettings?: () => Promise<void>;
+    }
   | undefined;
+
+/** Whether push-to-talk can't be used, can be, or is transmitting. */
+export type TalkState = "off" | "ready" | "live";
+
+let talkState: TalkState = "off";
 
 let running = false;
 let finishTasks: (() => void)[] = [];
@@ -50,6 +62,28 @@ export function stopVoiceService(): void {
 /** Called when the user leaves from the notification or swipes the app away. */
 export function onLeaveRequested(leave: () => void): void {
   DeviceEventEmitter.addListener("voiceServiceLeave", leave);
+}
+
+/** Called when the floating button is pressed (true) and released (false). */
+export function onTalkRequested(talk: (held: boolean) => void): void {
+  DeviceEventEmitter.addListener("voiceServiceTalk", talk);
+}
+
+/** Update the floating button, shown over other apps while in a channel. */
+export function setTalkState(state: TalkState): void {
+  if (state === talkState) return;
+
+  talkState = state;
+  native?.setTalkState?.(state);
+}
+
+/** Whether the floating button is allowed, or null if this phone can't have it. */
+export async function isTalkButtonAllowed(): Promise<boolean | null> {
+  return (await native?.canShowTalkButton?.()) ?? null;
+}
+
+export async function openTalkButtonSettings(): Promise<void> {
+  await native?.openTalkButtonSettings?.();
 }
 
 /** Tell someone who isn't looking at the app that they stopped hearing voice. */

@@ -24,6 +24,8 @@ import { supabase } from "./supabase";
 import {
   notifyVoiceLost,
   onLeaveRequested,
+  onTalkRequested,
+  setTalkState,
   startVoiceService,
   stopVoiceService,
 } from "./voiceService";
@@ -78,6 +80,11 @@ const subscribers = new Set<() => void>();
 function update(changes: Partial<VoiceSession>): void {
   session = { ...session, ...changes };
   subscribers.forEach((notify) => notify());
+
+  if (session.isTransmitting) setTalkState("live");
+  else if (session.connectionState === "connected" && !session.isDeafened) {
+    setTalkState("ready");
+  } else setTalkState("off");
 }
 
 function subscribe(notify: () => void): () => void {
@@ -430,7 +437,11 @@ async function syncMicrophone(): Promise<void> {
   }
 }
 
-// A press is never released if the app is backgrounded mid-hold.
+// The floating button, shown over other apps.
+onTalkRequested(setTransmitting);
+
+// A press on this app's own buttons is never released if the app is backgrounded
+// mid-hold.
 AppState.addEventListener("change", (state) => {
   if (state !== "active") setTransmitting(false);
 });

@@ -20,6 +20,7 @@ import {
   useVoiceSession,
 } from "../../lib/livekit";
 import type { VoiceParticipant } from "../../lib/livekit";
+import { TalkButtonPrompt } from "../../components/TalkButtonPrompt";
 
 /**
  * Names for participants whose voice token carries only a user ID.
@@ -354,6 +355,8 @@ export default function VoiceSessionScreen() {
             <Text style={styles.micError}>{errorMessage}</Text>
           )}
         </View>
+
+        {isConnected && <TalkButtonPrompt />}
 
         {/* Controls */}
         <View style={styles.controls}>

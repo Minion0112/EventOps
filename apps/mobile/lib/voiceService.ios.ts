@@ -38,3 +38,12 @@ export function notifyVoiceLost(channelName: string, reason: string): void {
     trigger: null,
   }).catch((err) => console.warn("Voice notification failed:", err));
 }
+
+/** Android only: other phones don't allow a button over other apps. */
+export type TalkState = "off" | "ready" | "live";
+export function onTalkRequested(_talk: (held: boolean) => void): void {}
+export function setTalkState(_state: TalkState): void {}
+export async function isTalkButtonAllowed(): Promise<boolean | null> {
+  return null;
+}
+export async function openTalkButtonSettings(): Promise<void> {}

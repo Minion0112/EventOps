@@ -14,6 +14,7 @@ import { resetTo } from "../lib/navigation";
 import { supabase } from "../lib/supabase";
 
 import { NotificationTapHandler } from "../components/NotificationTapHandler";
+import { TalkBar } from "../components/TalkBar";
 import {
   OrganisationProvider,
   useOrganisation,
@@ -171,6 +172,8 @@ function RootNavigator() {
         <Stack.Screen name="invitations" />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
+
+      {session && <TalkBar />}
 
       {needsWorkspace && !showLoader && <NotificationTapHandler />}
 

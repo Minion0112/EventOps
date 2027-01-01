@@ -3,11 +3,14 @@ package com.eventops.field
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.facebook.react.HeadlessJsTaskService
 import com.facebook.react.bridge.Arguments
@@ -18,11 +21,20 @@ import com.facebook.react.jstasks.HeadlessJsTaskConfig
  *
  * Android would otherwise pause JavaScript timers, which LiveKit needs to stay
  * connected. Running a JavaScript task keeps them going, and the base class
- * keeps the processor awake. It runs only while in a channel.
+ * keeps the processor awake. It runs only while in a channel, and shows the
+ * floating [TalkButton] whenever another app is open.
  */
 class VoiceService : HeadlessJsTaskService() {
   private var wifiLock: WifiManager.WifiLock? = null
   private var hasStarted = false
+  private var talkButton: TalkButton? = null
+
+  // The button can't be seen or let go of once the screen is off.
+  private val screenOff = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+      talkButton?.release()
+    }
+  }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (intent?.action == ACTION_LEAVE) {
@@ -35,6 +47,10 @@ class VoiceService : HeadlessJsTaskService() {
     if (!hasStarted) {
       hasStarted = true
       holdWifi()
+      registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+      talkButton = TalkButton(this) { emit(EVENT_TALK, it) }
+      current = this
+      refreshTalkButton()
       // A timeout of 0 means no limit.
       startTask(HeadlessJsTaskConfig(TASK_NAME, Arguments.createMap(), 0, true))
     }
@@ -53,15 +69,24 @@ class VoiceService : HeadlessJsTaskService() {
 
   override fun onDestroy() {
     super.onDestroy()
+    if (hasStarted) {
+      current = null
+      unregisterReceiver(screenOff)
+      talkButton?.remove()
+    }
     wifiLock?.let { if (it.isHeld) it.release() }
   }
 
   private fun leave() {
+    emit(EVENT_LEAVE, null)
+    stopSelf()
+  }
+
+  private fun emit(event: String, value: Any?) {
     if (reactNativeHost.hasInstance()) {
       reactNativeHost.reactInstanceManager.currentReactContext
-        ?.emitDeviceEvent(EVENT_LEAVE, null)
+        ?.emitDeviceEvent(event, value)
     }
-    stopSelf()
   }
 
   private fun holdWifi() {
@@ -99,17 +124,43 @@ class VoiceService : HeadlessJsTaskService() {
       .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
       .build()
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      // The microphone is only used with the app open, so this covers listening.
-      startForeground(
-        NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-      )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      val listen = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+      try {
+        // The microphone type is for talking with the button from other apps.
+        startForeground(
+          NOTIFICATION_ID, notification, listen or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        )
+      } catch (error: SecurityException) {
+        Log.w("VoiceService", "Talking from other apps is unavailable", error)
+        startForeground(NOTIFICATION_ID, notification, listen)
+      }
     } else {
       startForeground(NOTIFICATION_ID, notification)
     }
   }
 
   companion object {
+    private var current: VoiceService? = null
+    // Both are kept for when the service starts. Use on the main thread only.
+    private var talkState = TalkButton.STATE_OFF
+    private var isAppOpen = false
+
+    fun setTalkState(state: String) {
+      talkState = state
+      refreshTalkButton()
+    }
+
+    /** The app has its own button, so the floating one is for other apps. */
+    fun setAppOpen(isOpen: Boolean) {
+      isAppOpen = isOpen
+      refreshTalkButton()
+    }
+
+    private fun refreshTalkButton() {
+      current?.talkButton?.update(talkState, !isAppOpen)
+    }
+
     const val EXTRA_CHANNEL = "channel"
     private const val ACTION_LEAVE = "com.eventops.field.LEAVE_VOICE"
     private const val NOTIFICATION_CHANNEL = "voice"
@@ -118,5 +169,6 @@ class VoiceService : HeadlessJsTaskService() {
     // Must match lib/voiceService.ts.
     private const val TASK_NAME = "VoiceService"
     private const val EVENT_LEAVE = "voiceServiceLeave"
+    private const val EVENT_TALK = "voiceServiceTalk"
   }
 }
