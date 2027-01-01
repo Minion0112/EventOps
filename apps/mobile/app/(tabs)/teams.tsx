@@ -154,9 +154,9 @@ export default function TeamsScreen() {
       .filter((member) => department.leadIds.includes(member.userId))
       .map(getMemberName);
     const count =
-      department.memberCount === 1
+      department.memberIds.length === 1
         ? "1 person"
-        : `${department.memberCount} people`;
+        : `${department.memberIds.length} people`;
 
     return leads.length > 0 ? `${count} · Led by ${leads.join(", ")}` : count;
   };

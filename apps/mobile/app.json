@@ -29,10 +29,23 @@
     "plugins": [
       "expo-router",
       "@livekit/react-native-expo-plugin",
-      "@config-plugins/react-native-webrtc"
+      "@config-plugins/react-native-webrtc",
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo to show that a task is done.",
+          "cameraPermission": "Take a photo to show that a task is done."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "8667ce56-acff-4b7e-9a64-7ccfb2239d91"
+      }
     }
   }
 }

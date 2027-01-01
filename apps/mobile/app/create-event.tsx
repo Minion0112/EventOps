@@ -13,9 +13,11 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 
+import { DateTimeField } from "../components/DateTimeField";
 import { useOrganisation } from "../context/OrganisationContext";
+import { showError } from "../lib/errors";
 import { createEvent, EventStatus } from "../lib/event";
-import { parseLocalInput } from "../lib/eventDate";
+import { NO_DATE_TIME, readEventDates } from "../lib/eventDate";
 
 export default function CreateEventScreen() {
   const router = useRouter();
@@ -24,8 +26,8 @@ export default function CreateEventScreen() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [venue, setVenue] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [start, setStart] = useState(NO_DATE_TIME);
+  const [end, setEnd] = useState(NO_DATE_TIME);
   const [status, setStatus] = useState<"draft" | "upcoming">("draft");
   const [saving, setSaving] = useState(false);
 
@@ -40,30 +42,11 @@ export default function CreateEventScreen() {
       return;
     }
 
-    const parsedStartDate = parseLocalInput(startDate);
-    const parsedEndDate = parseLocalInput(endDate);
-
-    if (startDate.trim() && !parsedStartDate) {
-      Alert.alert(
-        "Invalid start date",
-        "Enter a valid date and time in YYYY-MM-DD HH:mm format.",
-      );
-      return;
-    }
-
-    if (endDate.trim() && !parsedEndDate) {
-      Alert.alert(
-        "Invalid end date",
-        "Enter a valid date and time in YYYY-MM-DD HH:mm format.",
-      );
-      return;
-    }
-
-    if (parsedStartDate && parsedEndDate && parsedEndDate < parsedStartDate) {
-      Alert.alert(
-        "Invalid date range",
-        "The event end date cannot be before its start date.",
-      );
+    let dates: ReturnType<typeof readEventDates>;
+    try {
+      dates = readEventDates(start, end);
+    } catch (err) {
+      showError("Check the schedule", err);
       return;
     }
 
@@ -75,8 +58,7 @@ export default function CreateEventScreen() {
         name,
         description,
         venue,
-        startDate: parsedStartDate?.toISOString() ?? null,
-        endDate: parsedEndDate?.toISOString() ?? null,
+        ...dates,
         status: status as EventStatus,
       });
 
@@ -166,29 +148,13 @@ export default function CreateEventScreen() {
 
           <Text style={styles.sectionTitle}>EVENT SCHEDULE</Text>
 
-          <Text style={styles.label}>Start date and time</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="YYYY-MM-DD HH:mm"
-            placeholderTextColor="#64748B"
-            value={startDate}
-            onChangeText={setStartDate}
-            autoCapitalize="none"
+          <DateTimeField name="Start" value={start} onChange={setStart} />
+          <DateTimeField
+            name="End"
+            value={end}
+            onChange={setEnd}
+            minDay={start.day}
           />
-
-          <Text style={styles.helperText}>Example: 2027-02-15 09:00</Text>
-
-          <Text style={styles.label}>End date and time</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="YYYY-MM-DD HH:mm"
-            placeholderTextColor="#64748B"
-            value={endDate}
-            onChangeText={setEndDate}
-            autoCapitalize="none"
-          />
-
-          <Text style={styles.helperText}>Example: 2027-02-17 18:00</Text>
 
           <View style={styles.divider} />
 
@@ -313,11 +279,6 @@ const styles = StyleSheet.create({
   textArea: {
     minHeight: 100,
     paddingTop: 13,
-  },
-  helperText: {
-    color: "#64748B",
-    fontSize: 11,
-    marginTop: 6,
   },
   divider: {
     height: 1,

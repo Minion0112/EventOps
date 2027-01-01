@@ -14,3 +14,11 @@ export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
     flowType: "pkce",
   },
 });
+
+/** ID of the signed-in user, from the saved session. */
+export async function getMyId(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+
+  if (!data.session) throw new Error("You must be signed in.");
+  return data.session.user.id;
+}

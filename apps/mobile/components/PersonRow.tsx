@@ -11,6 +11,8 @@ interface PersonRowProps {
   color: string;
   /** Icon showing what a tap does. */
   icon?: keyof typeof Ionicons.glyphMap;
+  /** What a tap does, for screen readers. */
+  actionLabel?: string;
   /** Leave out for a row that cannot be tapped. */
   onPress?: () => void;
 }
@@ -20,6 +22,7 @@ export function PersonRow({
   isMe,
   color,
   icon = "ellipsis-vertical",
+  actionLabel = "Manage",
   onPress,
 }: PersonRowProps) {
   const name = getMemberName(member);
@@ -29,7 +32,7 @@ export function PersonRow({
       style={styles.row}
       disabled={!onPress}
       onPress={onPress}
-      accessibilityLabel={onPress ? `Manage ${name}` : undefined}>
+      accessibilityLabel={onPress ? `${actionLabel} ${name}` : undefined}>
       <View style={[styles.avatar, { borderColor: color }]}>
         <Text style={[styles.avatarText, { color }]}>
           {name.charAt(0).toUpperCase()}

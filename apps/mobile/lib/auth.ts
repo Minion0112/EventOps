@@ -1,5 +1,6 @@
 import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
+import { unregisterFromNotifications } from "./notifications";
 import { supabase } from "./supabase";
 
 export async function signInWithGoogle(): Promise<boolean> {
@@ -50,4 +51,10 @@ export async function signInWithGoogle(): Promise<boolean> {
   }
 
   return true;
+}
+
+export async function signOut() {
+  // Needs the session, so it has to come first.
+  await unregisterFromNotifications();
+  return supabase.auth.signOut();
 }

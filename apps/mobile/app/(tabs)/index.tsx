@@ -12,8 +12,11 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, radius } from "@event-ops/config";
 import { ScreenHeader } from "../../components/ScreenHeader";
+import { signOut } from "../../lib/auth";
+import { getAnnouncements } from "../../lib/announcement";
+import { getEmergencies, needsHelp } from "../../lib/emergency";
 import { getOrganisationEvents, type Event } from "../../lib/event";
-import { supabase } from "../../lib/supabase";
+import { useLiveData } from "../../lib/useLiveData";
 
 interface ModuleLink {
   title: string;
@@ -36,12 +39,14 @@ const MODULES: ModuleLink[] = [
   {
     title: "Live Event Updates",
     route: "/(tabs)/updates",
+    ready: true,
     icon: "megaphone-outline",
     desc: "Central broadcast feed & department updates.",
   },
   {
     title: "Task Management",
     route: "/(tabs)/tasks",
+    ready: true,
     icon: "checkbox-outline",
     desc: "Active task dispatches & blocker tracking.",
   },
@@ -68,9 +73,10 @@ const MODULES: ModuleLink[] = [
   {
     title: "Emergency Help",
     route: "/(tabs)/help",
+    ready: true,
     icon: "alert-circle-outline",
     isEmergency: true,
-    desc: "One-tap critical assistance & lead escalation.",
+    desc: "Alert everyone & see who is responding.",
   },
 ];
 
@@ -108,8 +114,41 @@ export default function HomeScreen() {
     }, [organisationId]),
   );
 
+  const loadUnread = useCallback(async () => {
+    if (!organisationId) return 0;
+
+    const announcements = await getAnnouncements(organisationId);
+    return announcements.filter((item) => item.isUnread).length;
+  }, [organisationId]);
+  const { data: unreadCount = 0 } = useLiveData(
+    "announcements",
+    organisationId,
+    loadUnread,
+  );
+
+  const loadEmergencies = useCallback(async () => {
+    if (!organisationId) return 0;
+
+    return (await getEmergencies(organisationId)).filter(needsHelp).length;
+  }, [organisationId]);
+  const { data: emergencyCount = 0 } = useLiveData(
+    "emergencies",
+    organisationId,
+    loadEmergencies,
+  );
+
+  function getBadge(mod: ModuleLink): string {
+    if (mod.route === "/(tabs)/updates" && unreadCount > 0) {
+      return `${unreadCount} NEW`;
+    }
+    if (mod.route === "/(tabs)/help" && emergencyCount > 0) {
+      return `${emergencyCount} NEED HELP`;
+    }
+    return mod.ready ? "READY" : "COMING SOON";
+  }
+
   async function handleSignOut() {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await signOut();
 
     if (error) {
       Alert.alert("Sign out failed", error.message);
@@ -270,7 +309,7 @@ export default function HomeScreen() {
                         ? styles.emergencyText
                         : styles.defaultText,
                     ]}>
-                    {mod.ready ? "READY" : "COMING SOON"}
+                    {getBadge(mod)}
                   </Text>
                 </View>
               </View>

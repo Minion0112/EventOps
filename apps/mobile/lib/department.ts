@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 export interface Department {
   id: string;
   name: string;
-  memberCount: number;
+  memberIds: string[];
   leadIds: string[];
 }
 
@@ -29,7 +29,7 @@ export async function getDepartments(
     return {
       id: department.id,
       name: department.name,
-      memberCount: people.length,
+      memberIds: people.map((person) => person.user_id),
       leadIds: people
         .filter((person) => person.role === "lead")
         .map((person) => person.user_id),

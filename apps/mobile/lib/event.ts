@@ -8,6 +8,22 @@ export type EventStatus =
   | "completed"
   | "cancelled";
 
+export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
+  draft: "DRAFT",
+  upcoming: "UPCOMING",
+  live: "LIVE",
+  completed: "COMPLETED",
+  cancelled: "CANCELLED",
+};
+
+export const EVENT_STATUS_COLORS: Record<EventStatus, string> = {
+  draft: "#94A3B8",
+  upcoming: "#38BDF8",
+  live: "#34D399",
+  completed: "#A78BFA",
+  cancelled: "#FB7185",
+};
+
 export interface Event {
   id: string;
   organisationId: string;

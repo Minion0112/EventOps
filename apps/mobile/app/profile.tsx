@@ -16,7 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, typography, radius } from "@event-ops/config";
 import { getMyProfile, updateMyProfile } from "../lib/profile";
 import type { UserProfile } from "@event-ops/shared";
-import { supabase } from "../lib/supabase";
+import { signOut } from "../lib/auth";
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -106,7 +106,7 @@ export default function ProfileScreen() {
         text: "Sign Out",
         style: "destructive",
         onPress: async () => {
-          const { error } = await supabase.auth.signOut();
+          const { error } = await signOut();
 
           // The root layout returns to login once the session is gone.
           if (error) Alert.alert("Sign out failed", error.message);

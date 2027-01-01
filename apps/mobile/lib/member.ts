@@ -58,6 +58,16 @@ export function getMemberName(member: Member): string {
   return member.name ?? member.email ?? "Unnamed member";
 }
 
+/** People whose name or email contains every word typed, in any order. */
+export function searchMembers(members: Member[], query: string): Member[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+
+  return members.filter((member) => {
+    const text = `${member.name ?? ""} ${member.email ?? ""}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
 export async function setMemberRole(
   organisationId: string,
   userId: string,

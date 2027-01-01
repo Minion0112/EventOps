@@ -22,6 +22,11 @@ export function toError(error: { message: string; code?: string }): Error {
     return new Error("This no longer exists, or you don't have access to it.");
   }
 
+  // Refused by an access rule. Our own functions explain why instead.
+  if (/row-level security|permission denied for/i.test(error.message)) {
+    return new Error("You don't have permission to do that.");
+  }
+
   return new Error(error.message);
 }
 

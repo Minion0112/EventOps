@@ -11,23 +11,13 @@ import {
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 
 import { useOrganisation } from "../context/OrganisationContext";
-import { Event, EventStatus, getEventById, deleteEvent } from "../lib/event";
-
-const STATUS_COLORS: Record<EventStatus, string> = {
-  draft: "#94A3B8",
-  upcoming: "#38BDF8",
-  live: "#34D399",
-  completed: "#A78BFA",
-  cancelled: "#FB7185",
-};
-
-const STATUS_LABELS: Record<EventStatus, string> = {
-  draft: "DRAFT",
-  upcoming: "UPCOMING",
-  live: "LIVE",
-  completed: "COMPLETED",
-  cancelled: "CANCELLED",
-};
+import {
+  EVENT_STATUS_COLORS,
+  EVENT_STATUS_LABELS,
+  getEventById,
+  deleteEvent,
+  type Event,
+} from "../lib/event";
 
 function formatDate(date: string | null): string {
   if (!date) return "Not specified";
@@ -152,17 +142,17 @@ export default function EventDetailsScreen() {
       <View
         style={[
           styles.statusBadge,
-          { borderColor: STATUS_COLORS[event.status] },
+          { borderColor: EVENT_STATUS_COLORS[event.status] },
         ]}>
         <View
           style={[
             styles.statusDot,
-            { backgroundColor: STATUS_COLORS[event.status] },
+            { backgroundColor: EVENT_STATUS_COLORS[event.status] },
           ]}
         />
         <Text
-          style={[styles.statusText, { color: STATUS_COLORS[event.status] }]}>
-          {STATUS_LABELS[event.status]}
+          style={[styles.statusText, { color: EVENT_STATUS_COLORS[event.status] }]}>
+          {EVENT_STATUS_LABELS[event.status]}
         </Text>
       </View>
       {(activeOrganisation?.role === "owner" ||

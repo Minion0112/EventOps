@@ -28,6 +28,7 @@ pnpm-debug.log*
 
 # Local credentials
 livekit.txt
+google-services.json
 
 # Operating System files
 .DS_Store

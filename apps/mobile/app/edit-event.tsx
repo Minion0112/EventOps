@@ -13,9 +13,11 @@ import {
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
+import { DateTimeField } from "../components/DateTimeField";
 import { useOrganisation } from "../context/OrganisationContext";
+import { showError } from "../lib/errors";
 import { Event, EventStatus, getEventById, updateEvent } from "../lib/event";
-import { parseLocalInput, toLocalInput } from "../lib/eventDate";
+import { NO_DATE_TIME, readEventDates, toParts } from "../lib/eventDate";
 
 const STATUSES: EventStatus[] = [
   "draft",
@@ -38,8 +40,8 @@ export default function EditEventScreen() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [venue, setVenue] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [start, setStart] = useState(NO_DATE_TIME);
+  const [end, setEnd] = useState(NO_DATE_TIME);
   const [status, setStatus] = useState<EventStatus>("draft");
 
   const [loading, setLoading] = useState(true);
@@ -62,8 +64,8 @@ export default function EditEventScreen() {
       setName(result.name);
       setDescription(result.description ?? "");
       setVenue(result.venue ?? "");
-      setStartDate(toLocalInput(result.startDate));
-      setEndDate(toLocalInput(result.endDate));
+      setStart(toParts(result.startDate));
+      setEnd(toParts(result.endDate));
       setStatus(result.status);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load event.");
@@ -95,24 +97,11 @@ export default function EditEventScreen() {
       return;
     }
 
-    const parsedStart = parseLocalInput(startDate);
-    const parsedEnd = parseLocalInput(endDate);
-
-    if (startDate.trim() && !parsedStart) {
-      Alert.alert("Invalid start date", "Use the format YYYY-MM-DD HH:mm.");
-      return;
-    }
-
-    if (endDate.trim() && !parsedEnd) {
-      Alert.alert("Invalid end date", "Use the format YYYY-MM-DD HH:mm.");
-      return;
-    }
-
-    if (parsedStart && parsedEnd && parsedEnd < parsedStart) {
-      Alert.alert(
-        "Invalid date range",
-        "The event end date cannot be before its start date.",
-      );
+    let dates: ReturnType<typeof readEventDates>;
+    try {
+      dates = readEventDates(start, end);
+    } catch (err) {
+      showError("Check the schedule", err);
       return;
     }
 
@@ -123,8 +112,7 @@ export default function EditEventScreen() {
         name,
         description,
         venue,
-        startDate: parsedStart?.toISOString() ?? null,
-        endDate: parsedEnd?.toISOString() ?? null,
+        ...dates,
         status,
       });
 
@@ -231,29 +219,13 @@ export default function EditEventScreen() {
 
         <Text style={styles.sectionTitle}>EVENT SCHEDULE</Text>
 
-        <Text style={styles.label}>Start date and time</Text>
-        <TextInput
-          style={styles.input}
-          value={startDate}
-          onChangeText={setStartDate}
-          placeholder="YYYY-MM-DD HH:mm"
-          placeholderTextColor="#64748B"
-          autoCapitalize="none"
+        <DateTimeField name="Start" value={start} onChange={setStart} />
+        <DateTimeField
+          name="End"
+          value={end}
+          onChange={setEnd}
+          minDay={start.day}
         />
-
-        <Text style={styles.helper}>Example: 2027-02-15 09:00</Text>
-
-        <Text style={styles.label}>End date and time</Text>
-        <TextInput
-          style={styles.input}
-          value={endDate}
-          onChangeText={setEndDate}
-          placeholder="YYYY-MM-DD HH:mm"
-          placeholderTextColor="#64748B"
-          autoCapitalize="none"
-        />
-
-        <Text style={styles.helper}>Example: 2027-02-17 18:00</Text>
 
         <View style={styles.divider} />
 
@@ -383,11 +355,6 @@ const styles = StyleSheet.create({
   textArea: {
     minHeight: 100,
     paddingTop: 13,
-  },
-  helper: {
-    color: "#64748B",
-    fontSize: 11,
-    marginTop: 6,
   },
   divider: {
     height: 1,

@@ -1,7 +1,7 @@
 import "../lib/polyfills";
 
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, AppState, StyleSheet, View } from "react-native";
 import { Stack, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -9,9 +9,11 @@ import { Session } from "@supabase/supabase-js";
 
 import { colors } from "@event-ops/config";
 import { getVoiceSession, leaveChannel } from "../lib/livekit";
+import { registerForNotifications } from "../lib/notifications";
 import { resetTo } from "../lib/navigation";
 import { supabase } from "../lib/supabase";
 
+import { NotificationTapHandler } from "../components/NotificationTapHandler";
 import {
   OrganisationProvider,
   useOrganisation,
@@ -53,6 +55,19 @@ function RootNavigator() {
       subscription.unsubscribe();
     };
   }, []);
+
+  const userId = session?.user.id;
+
+  useEffect(() => {
+    if (!userId) return;
+
+    void registerForNotifications(userId);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void registerForNotifications(userId);
+    });
+
+    return () => subscription.remove();
+  }, [userId]);
 
   // Never stay in a voice channel after signing out, or after switching, leaving
   // or being removed from its organisation
@@ -156,6 +171,8 @@ function RootNavigator() {
         <Stack.Screen name="invitations" />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
+
+      {needsWorkspace && !showLoader && <NotificationTapHandler />}
 
       {showLoader && (
         <View style={styles.loader}>
