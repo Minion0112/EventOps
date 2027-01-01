@@ -12,7 +12,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.eventops.field"
+      "bundleIdentifier": "com.eventops.field",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -29,7 +32,13 @@
     "plugins": [
       "expo-router",
       "@livekit/react-native-expo-plugin",
-      "@config-plugins/react-native-webrtc",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "microphonePermission": "Talk to your team on walkie-talkie channels.",
+          "cameraPermission": "Take a photo to show that a task is done."
+        }
+      ],
       "expo-notifications",
       [
         "expo-image-picker",
