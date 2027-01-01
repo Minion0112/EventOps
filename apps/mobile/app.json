@@ -3,7 +3,7 @@
     "name": "Event Ops",
     "slug": "event-ops",
     "owner": "mgcodess-team",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -29,6 +29,11 @@
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_CONNECT"
       ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "EventOps"
     },
     "plugins": [
       "expo-router",

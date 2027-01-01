@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <meta name="theme-color" content="#07080a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <style>
+      html, body { height: 100%; background: #07080a; }
+      body { margin: 0; overflow: hidden; display: flex; flex-direction: column; }
+      #root { display: flex; flex: 1; min-height: 0; }
+
+      /* Holding a button must not select text or open a menu. */
+      body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      input, textarea { -webkit-user-select: text; user-select: text; }
+
+      .alert {
+        box-sizing: border-box; width: min(340px, calc(100vw - 32px)); padding: 20px;
+        border: 1px solid #2d3548; border-radius: 12px;
+        background: #151820; color: #f8fafc;
+        font: 15px/1.45 system-ui, sans-serif;
+      }
+      .alert::backdrop { background: rgba(0, 0, 0, 0.7); }
+      .alert h2 { margin: 0; font-size: 17px; }
+      .alert p { margin: 8px 0 0; color: #94a3b8; white-space: pre-line; }
+      .alert div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+      .alert button {
+        min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px;
+        background: #1e2433; color: #00e5ff; font: inherit; font-weight: 700;
+      }
+      .alert button.cancel { color: #94a3b8; }
+      .alert button.destructive { color: #f43f5e; }
+
+      .alerts-prompt {
+        padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
+        border-bottom: 1px solid #2d3548; background: #151820; color: #f8fafc;
+        font: 14px/1.45 system-ui, sans-serif;
+      }
+      .alerts-prompt p { margin: 0; }
+      .alerts-prompt div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+      .alerts-prompt button {
+        min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px;
+        background: transparent; color: #94a3b8; font: inherit; font-weight: 700;
+      }
+      .alerts-prompt button.primary { background: #00e5ff; color: #07080a; }
+      .alerts-prompt button:disabled { opacity: 0.5; }
+
+      .tap-to-listen {
+        position: fixed; z-index: 10; left: 16px; right: 16px;
+        top: calc(env(safe-area-inset-top) + 12px); min-height: 56px;
+        border: 0; border-radius: 12px; background: #f59e0b; color: #07080a;
+        font: 700 16px system-ui, sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>EventOps needs JavaScript to run.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
