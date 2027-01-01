@@ -1,0 +1,66 @@
+import {
+  AppRegistry,
+  AppState,
+  DeviceEventEmitter,
+  NativeModules,
+} from "react-native";
+
+import { Notifications } from "./notifications";
+
+/**
+ * Android service that keeps voice running while the phone is locked. Missing
+ * on iOS and in app builds made before it was added, where voice only runs
+ * while the app is open.
+ */
+const native = NativeModules.VoiceService as
+  | { start: (channelName: string) => Promise<void>; stop: () => void }
+  | undefined;
+
+let running = false;
+let finishTasks: (() => void)[] = [];
+
+// JavaScript timers keep going while this task is unfinished.
+AppRegistry.registerHeadlessTask(
+  "VoiceService",
+  () => () =>
+    new Promise<void>((resolve) => {
+      if (running) finishTasks.push(resolve);
+      else resolve();
+    }),
+);
+
+/** Start the service, or show the new channel's name if it is running. */
+export function startVoiceService(channelName: string): void {
+  if (!native) return;
+
+  running = true;
+  native.start(channelName).catch((err) => {
+    // Voice still works while the app is open.
+    console.warn("Background voice is unavailable:", err);
+  });
+}
+
+export function stopVoiceService(): void {
+  running = false;
+  native?.stop();
+  finishTasks.forEach((finish) => finish());
+  finishTasks = [];
+}
+
+/** Called when the user leaves from the notification or swipes the app away. */
+export function onLeaveRequested(leave: () => void): void {
+  DeviceEventEmitter.addListener("voiceServiceLeave", leave);
+}
+
+/** Tell someone who isn't looking at the app that they stopped hearing voice. */
+export function notifyVoiceLost(channelName: string, reason: string): void {
+  if (AppState.currentState === "active") return;
+
+  Notifications?.scheduleNotificationAsync({
+    content: {
+      title: `You are no longer in ${channelName}`,
+      body: `${reason} Open the app to join again.`,
+    },
+    trigger: { channelId: "urgent" },
+  }).catch((err) => console.warn("Voice notification failed:", err));
+}

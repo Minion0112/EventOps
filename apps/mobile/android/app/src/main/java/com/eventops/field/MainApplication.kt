@@ -21,9 +21,7 @@ class MainApplication : Application(), ReactApplication {
         this,
         object : DefaultReactNativeHost(this) {
           override fun getPackages(): List<ReactPackage> {
-            // Packages that cannot be autolinked yet can be added manually here, for example:
-            // packages.add(new MyReactNativePackage());
-            return PackageList(this).packages
+            return PackageList(this).packages.apply { add(VoiceServicePackage()) }
           }
 
           override fun getJSMainModuleName(): String = ".expo/.virtual-metro-entry"

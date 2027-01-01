@@ -21,6 +21,12 @@ import {
 
 import { getErrorMessage } from "./errors";
 import { supabase } from "./supabase";
+import {
+  notifyVoiceLost,
+  onLeaveRequested,
+  startVoiceService,
+  stopVoiceService,
+} from "./voiceService";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -100,6 +106,24 @@ let generation = 0;
 let teardownQueue: Promise<void> = Promise.resolve();
 
 const TOKEN_TIMEOUT_MS = 15000;
+
+/** How long to keep trying after losing the network, such as when moving around a venue. */
+const RECONNECT_LIMIT_MS = 5 * 60 * 1000;
+
+const reconnectPolicy = {
+  nextRetryDelayInMs: ({
+    retryCount,
+    elapsedMs,
+  }: {
+    retryCount: number;
+    elapsedMs: number;
+  }) => {
+    if (elapsedMs > RECONNECT_LIMIT_MS) return null;
+    // Quick at first, then about every 5 seconds. The random part stops everyone
+    // reconnecting at the same instant after a venue-wide drop.
+    return Math.min(300 * retryCount ** 2, 5000) * (0.5 + Math.random());
+  },
+};
 
 function toParticipant(participant: Participant): VoiceParticipant {
   return {
@@ -202,6 +226,8 @@ function teardown(): Promise<void> {
 function failSession(message: string): void {
   generation += 1;
   void teardown();
+  stopVoiceService();
+  if (session.channel) notifyVoiceLost(session.channel.name, message);
   update({
     connectionState: "failed",
     participants: [],
@@ -273,10 +299,17 @@ export async function joinChannel(channel: VoiceChannelRef): Promise<void> {
       );
     }
 
+    // Android only allows this while the app is open, so don't wait to connect.
+    startVoiceService(channel.name);
+
     const { serverUrl, token } = await fetchVoiceToken(channel.id);
     if (isStale()) return;
 
-    const nextRoom = new Room({ adaptiveStream: false, dynacast: false });
+    const nextRoom = new Room({
+      adaptiveStream: false,
+      dynacast: false,
+      reconnectPolicy,
+    });
     room = nextRoom;
     wireRoomEvents(nextRoom);
 
@@ -313,9 +346,12 @@ export async function joinChannel(channel: VoiceChannelRef): Promise<void> {
 export async function leaveChannel(): Promise<void> {
   generation += 1;
   const closed = teardown();
+  stopVoiceService();
   update(IDLE_SESSION);
   await closed;
 }
+
+onLeaveRequested(() => void leaveChannel());
 
 // ─── Push-to-talk ───────────────────────────────────────────────────────────
 

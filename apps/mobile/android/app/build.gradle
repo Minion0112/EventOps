@@ -108,6 +108,15 @@ def enableProguardInReleaseBuilds = (findProperty('android.enableProguardInRelea
  */
 def jscFlavor = 'org.webkit:android-jsc:+'
 
+// The private signing key lives outside the project so it cannot be committed.
+// Without it, release builds come out unsigned and will not install.
+def signingFolder = new File(System.getProperty("user.home"), "EventOps-signing")
+def signingFile = new File(signingFolder, "keystore.properties")
+def signing = new Properties()
+if (signingFile.exists()) {
+    signingFile.withInputStream { signing.load(it) }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -129,15 +138,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (signingFile.exists()) {
+            release {
+                storeFile new File(signingFolder, signing.storeFile)
+                storePassword signing.storePassword
+                keyAlias signing.keyAlias
+                keyPassword signing.keyPassword
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.findByName('release')
             shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: false)
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
